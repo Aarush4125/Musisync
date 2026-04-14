@@ -1,0 +1,24 @@
+{
+  "name": "musisync",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Multi-source synchronized music platform monorepo",
+  "scripts": {
+    "build": "pnpm -r build",
+    "build:web": "pnpm --filter @musisync/web build",
+    "build:server": "pnpm --filter @musisync/server build",
+    "build:render": "pnpm build:web && pnpm build:server",
+    "build:prod": "pnpm --filter @musisync/web build; pnpm --filter @musisync/server build; pnpm --filter @musisync/desktop build",
+    "start:prod": "pnpm --filter @musisync/server start",
+    "package:desktop": "pnpm --filter @musisync/desktop package",
+    "package:desktop:release": "node scripts/package-desktop-release.mjs",
+    "dev:web": "pnpm --filter @musisync/web dev",
+    "dev:desktop": "pnpm --filter @musisync/desktop dev",
+    "dev:server": "pnpm --filter @musisync/server dev",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "^24.7.2",
+    "typescript": "^5.9.3"
+  }
+}

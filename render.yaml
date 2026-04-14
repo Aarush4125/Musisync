@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: musisync
+    runtime: node
+    plan: free
+    autoDeploy: true
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build:web && pnpm build:server
+    startCommand: pnpm start:prod
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: WS_PATH
+        value: /sync
+      - key: CORS_ORIGIN
+        value: "*"
+      - key: ROOM_STATE_FILE
+        value: .data/rooms-state.json
+      - key: LOG_LEVEL
+        value: info
+      - key: LOCAL_FALLBACK_HINT
+        value: Cloud room server unavailable

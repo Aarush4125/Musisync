@@ -1,0 +1,16 @@
+version: "3.9"
+
+services:
+  musisync-server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      HOST: 0.0.0.0
+      WS_PATH: /sync
+      CORS_ORIGIN: "*"
+      LOG_LEVEL: info
+    ports:
+      - "4000:4000"
