@@ -646,9 +646,10 @@ export default function ProductApp() {
     broadcastHostState();
   };
 
-  const commitSeek = async () => {
+  const commitSeek = async (targetTime: number) => {
     if (!canControl || !engineRef.current) return;
-    await engineRef.current.seek(currentTime);
+    setProgress(targetTime, duration);
+    await engineRef.current.seek(targetTime);
     broadcastHostState();
   };
 
@@ -798,7 +799,7 @@ export default function ProductApp() {
               canGoNext={currentIndex >= 0 && currentIndex < activeQueue.length - 1}
               canFullscreen={canFullscreen}
               onSeekPreview={(time) => setProgress(time, duration)}
-              onSeekCommit={() => void commitSeek()}
+              onSeekCommit={(time) => void commitSeek(time)}
               onTogglePlayback={() => void (playbackState === "playing" ? hostPause() : hostPlay())}
               onSkipBackward={() => void skipBy(-10)}
               onSkipForward={() => void skipBy(10)}

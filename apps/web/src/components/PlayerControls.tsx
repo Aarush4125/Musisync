@@ -15,7 +15,7 @@ interface PlayerControlsProps {
   canGoNext: boolean;
   canFullscreen: boolean;
   onSeekPreview: (time: number) => void;
-  onSeekCommit: () => void;
+  onSeekCommit: (time: number) => void;
   onTogglePlayback: () => void;
   onSkipBackward: () => void;
   onSkipForward: () => void;
@@ -64,8 +64,9 @@ export function PlayerControls(props: PlayerControlsProps) {
           value={Math.min(currentTime, Math.max(duration, 1))}
           disabled={!canControl}
           onChange={(event) => onSeekPreview(Number(event.target.value))}
-          onMouseUp={onSeekCommit}
-          onTouchEnd={onSeekCommit}
+          onMouseUp={(event) => onSeekCommit(Number(event.currentTarget.value))}
+          onTouchEnd={(event) => onSeekCommit(Number(event.currentTarget.value))}
+          onKeyUp={(event) => onSeekCommit(Number(event.currentTarget.value))}
           className="music-range progress-range"
         />
         <span>{formatTime(duration)}</span>

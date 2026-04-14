@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import { createServer } from "node:http";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
@@ -9,7 +10,11 @@ import { serverConfig } from "./config.js";
 import { serverLogger } from "./logger.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const webDistPath = path.resolve(__dirname, "../../apps/web/dist");
+const webDistCandidates = [
+  path.resolve(__dirname, "../../apps/web/dist"),
+  path.resolve(__dirname, "../../../apps/web/dist")
+];
+const webDistPath = webDistCandidates.find((candidate) => fs.existsSync(path.join(candidate, "index.html"))) ?? webDistCandidates[0];
 
 const app = express();
 const port = serverConfig.port;
