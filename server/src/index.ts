@@ -5,6 +5,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
+import { createProviderRegistry } from "./providers/index.js";
+import { registerProviderRoutes } from "./routes/providerRoutes.js";
 import { SyncWsServer } from "../ws/WsServer.js";
 import { serverConfig } from "./config.js";
 import { serverLogger } from "./logger.js";
@@ -19,6 +21,7 @@ const webDistPath = webDistCandidates.find((candidate) => fs.existsSync(path.joi
 const app = express();
 const port = serverConfig.port;
 const host = serverConfig.host;
+const providerRegistry = createProviderRegistry();
 
 app.use(
   cors({
@@ -30,6 +33,8 @@ app.use(express.json());
 app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "musisync-server" });
 });
+
+registerProviderRoutes(app, providerRegistry);
 
 app.use(express.static(webDistPath));
 

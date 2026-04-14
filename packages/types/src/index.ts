@@ -1,4 +1,4 @@
-export type PlaybackSource = "youtube" | "audius" | "local";
+export type PlaybackSource = "youtube" | "youtubeMusic" | "audius" | "local";
 
 export interface TrackRef {
   source: PlaybackSource;

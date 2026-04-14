@@ -1,4 +1,4 @@
-import type { AudiusTrack } from "@musisync/adapters";
+import type { AudiusTrack, YouTubeMusicTrack } from "@musisync/adapters";
 import type { PlaybackSource, TrackRef } from "@musisync/types";
 
 export interface PlaylistItem extends TrackRef {
@@ -21,6 +21,7 @@ export interface PlayerStoreShape {
   youtubeInput: string;
   audiusQuery: string;
   audiusResults: AudiusTrack[];
+  youtubeMusicResults: YouTubeMusicTrack[];
   currentTrack: PlaylistItem | null;
   currentTime: number;
   duration: number;

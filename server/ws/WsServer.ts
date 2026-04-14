@@ -440,7 +440,7 @@ export class SyncWsServer {
       if (!state.track.id || !state.track.source) {
         return false;
       }
-      if (!["youtube", "audius", "local"].includes(state.track.source)) {
+      if (!["youtube", "youtubeMusic", "audius", "local"].includes(state.track.source)) {
         return false;
       }
     }

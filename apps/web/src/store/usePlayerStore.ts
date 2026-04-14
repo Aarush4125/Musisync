@@ -1,4 +1,4 @@
-import type { AudiusTrack } from "@musisync/adapters";
+import type { AudiusTrack, YouTubeMusicTrack } from "@musisync/adapters";
 import type { PlaybackSource } from "@musisync/types";
 import { create } from "zustand";
 import type { PlaylistItem } from "../types/ui";
@@ -8,6 +8,7 @@ interface PlayerStore {
   youtubeInput: string;
   audiusQuery: string;
   audiusResults: AudiusTrack[];
+  youtubeMusicResults: YouTubeMusicTrack[];
   currentTrack: PlaylistItem | null;
   currentTime: number;
   duration: number;
@@ -22,6 +23,7 @@ interface PlayerStore {
   setYoutubeInput: (value: string) => void;
   setAudiusQuery: (value: string) => void;
   setAudiusResults: (results: AudiusTrack[]) => void;
+  setYouTubeMusicResults: (results: YouTubeMusicTrack[]) => void;
   setCurrentTrack: (track: PlaylistItem | null) => void;
   setProgress: (currentTime: number, duration: number) => void;
   setPlaybackState: (state: "playing" | "paused") => void;
@@ -38,6 +40,7 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
   youtubeInput: "dQw4w9WgXcQ",
   audiusQuery: "",
   audiusResults: [],
+  youtubeMusicResults: [],
   currentTrack: null,
   currentTime: 0,
   duration: 0,
@@ -52,6 +55,7 @@ export const usePlayerStore = create<PlayerStore>((set) => ({
   setYoutubeInput: (youtubeInput) => set({ youtubeInput }),
   setAudiusQuery: (audiusQuery) => set({ audiusQuery }),
   setAudiusResults: (audiusResults) => set({ audiusResults }),
+  setYouTubeMusicResults: (youtubeMusicResults) => set({ youtubeMusicResults }),
   setCurrentTrack: (currentTrack) => set({ currentTrack }),
   setProgress: (currentTime, duration) => set({ currentTime, duration }),
   setPlaybackState: (playbackState) => set({ playbackState }),

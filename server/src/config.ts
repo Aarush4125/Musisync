@@ -9,6 +9,9 @@ export type ServerConfig = {
   roomStateFile: string;
   logLevel: "debug" | "info" | "warn" | "error";
   nodeEnv: "development" | "production";
+  youTubeMusicApiKey: string;
+  youTubeMusicCookies: string;
+  youTubeMusicClientVersion: string;
 };
 
 export const serverConfig: ServerConfig = {
@@ -21,5 +24,8 @@ export const serverConfig: ServerConfig = {
   roomTimeoutMinutes: Number(process.env.ROOM_TIMEOUT_MINUTES || 30),
   roomStateFile: process.env.ROOM_STATE_FILE || ".data/rooms-state.json",
   logLevel: (process.env.LOG_LEVEL as ServerConfig["logLevel"]) || "info",
-  nodeEnv: process.env.NODE_ENV === "production" ? "production" : "development"
+  nodeEnv: process.env.NODE_ENV === "production" ? "production" : "development",
+  youTubeMusicApiKey: process.env.YTMUSIC_INNERTUBE_API_KEY || "",
+  youTubeMusicCookies: process.env.YTMUSIC_COOKIES || "",
+  youTubeMusicClientVersion: process.env.YTMUSIC_CLIENT_VERSION || "1.20240201.01.00"
 };

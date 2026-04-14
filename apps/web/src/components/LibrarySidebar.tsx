@@ -1,4 +1,4 @@
-import type { AudiusTrack } from "@musisync/adapters";
+import type { AudiusTrack, YouTubeMusicTrack } from "@musisync/adapters";
 import { Button, Card } from "@musisync/ui";
 import type { PlaybackSource } from "@musisync/types";
 import type { PlaylistItem, SourceOption } from "../types/ui";
@@ -10,6 +10,7 @@ interface LibrarySidebarProps {
   youtubeInput: string;
   audiusQuery: string;
   audiusResults: AudiusTrack[];
+  youtubeMusicResults: YouTubeMusicTrack[];
   queue: PlaylistItem[];
   recentTracks: PlaylistItem[];
   currentIndex: number;
@@ -22,6 +23,8 @@ interface LibrarySidebarProps {
   onAddYouTube: () => void;
   onSearchAudius: () => void;
   onSelectAudiusTrack: (track: AudiusTrack) => void;
+  onSearchYouTubeMusic: () => void;
+  onSelectYouTubeMusicTrack: (track: YouTubeMusicTrack) => void;
   onLocalFileChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onPlayQueueIndex: (index: number) => void;
   onReorderQueue: (fromIndex: number, toIndex: number) => void;
@@ -31,6 +34,7 @@ interface LibrarySidebarProps {
 
 const sourceTitles: Record<PlaybackSource, string> = {
   youtube: "YouTube",
+  youtubeMusic: "YouTube Music",
   audius: "Audius",
   local: "Local files"
 };
@@ -42,6 +46,7 @@ export function LibrarySidebar(props: LibrarySidebarProps) {
     youtubeInput,
     audiusQuery,
     audiusResults,
+    youtubeMusicResults,
     queue,
     recentTracks,
     currentIndex,
@@ -54,6 +59,8 @@ export function LibrarySidebar(props: LibrarySidebarProps) {
     onAddYouTube,
     onSearchAudius,
     onSelectAudiusTrack,
+    onSearchYouTubeMusic,
+    onSelectYouTubeMusicTrack,
     onLocalFileChange,
     onPlayQueueIndex,
     onReorderQueue,
@@ -133,6 +140,34 @@ export function LibrarySidebar(props: LibrarySidebarProps) {
                 ) : (
                   audiusResults.map((track) => (
                     <button key={track.id} type="button" className="result-row" onClick={() => onSelectAudiusTrack(track)}>
+                      <span>{track.title}</span>
+                      <small>{track.artistName}</small>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {source === "youtubeMusic" && (
+            <div className="stack">
+              <div className="inline-actions search-row">
+                <input
+                  value={audiusQuery}
+                  onChange={(event) => onAudiusQueryChange(event.target.value)}
+                  placeholder="Search YouTube Music tracks"
+                  className="music-input"
+                />
+                <Button onClick={onSearchYouTubeMusic} className="secondary-button">
+                  Search
+                </Button>
+              </div>
+              <div className="search-results">
+                {youtubeMusicResults.length === 0 ? (
+                  <p className="empty-copy">Search YouTube Music to add songs to the queue.</p>
+                ) : (
+                  youtubeMusicResults.map((track) => (
+                    <button key={track.id} type="button" className="result-row" onClick={() => onSelectYouTubeMusicTrack(track)}>
                       <span>{track.title}</span>
                       <small>{track.artistName}</small>
                     </button>

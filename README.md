@@ -17,6 +17,7 @@ MusiSync is a multi-source synchronized music platform (desktop-first Electron +
 /server
   /ws         # WebSocket sync server
   /rooms      # Room lifecycle and host management
+  /src/providers # Server-side source provider architecture
 ```
 
 ### Core flow
@@ -41,6 +42,40 @@ MusiSync is a multi-source synchronized music platform (desktop-first Electron +
   - YouTube IFrame API
   - Audius API search + playback
   - Local HTML5 Audio
+- Server-side provider registry for future source integrations
+
+## Provider Architecture
+
+MusiSync now has a clean backend provider layer for source integrations that do not belong in the UI plugin system.
+
+Current shape:
+
+```txt
+/server/src/providers
+  /contracts.ts              # Stable provider interface
+  /registry.ts               # Provider registration and lookup
+  /models.ts                 # Provider-facing models
+  /youtubeMusic
+    /innertube               # InnerTube client building blocks
+    /service.ts              # Provider service layer
+    /provider.ts             # Registry-facing provider adapter
+```
+
+Why this is cleaner:
+
+- UI plugins stay focused on client behavior instead of auth and scraping concerns
+- Source integrations can fail, retry, and evolve independently
+- Cookies, API keys, and signing stay server-side
+- Future providers can plug into the same contract without rewriting app flow
+
+Provider discovery endpoints:
+
+- `GET /api/providers`
+- `GET /api/providers/:providerId/search?q=...`
+- `GET /api/providers/:providerId/tracks/:trackId`
+- `GET /api/providers/:providerId/tracks/:trackId/stream`
+
+The web app now includes a `YouTube Music` source mode that uses these provider routes for search and stream playback.
 
 ## Environment configuration
 
@@ -63,6 +98,9 @@ Supported variables:
 - `ROOM_TIMEOUT_MINUTES`
 - `ROOM_STATE_FILE`
 - `LOG_LEVEL`
+- `YTMUSIC_INNERTUBE_API_KEY`
+- `YTMUSIC_COOKIES`
+- `YTMUSIC_CLIENT_VERSION`
 - `MUSISYNC_PROD_URL`
 
 ## Local development

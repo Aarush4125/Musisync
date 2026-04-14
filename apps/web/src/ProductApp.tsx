@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AudiusAdapter, AudiusTrack } from "@musisync/adapters";
+import type { AudiusAdapter, AudiusTrack, YouTubeMusicAdapter, YouTubeMusicTrack } from "@musisync/adapters";
 import { PlaybackEngine } from "@musisync/player";
 import { SyncController, computeDrift, computeExpectedTime, type SyncState } from "@musisync/sync";
 import type { ServerToClientMessage, TrackRef } from "@musisync/types";
@@ -25,6 +25,7 @@ const PLAYLIST_STORAGE_KEY = "musisync_playlist_solo";
 
 const SOURCE_OPTIONS: SourceOption[] = [
   { value: "youtube", label: "YouTube", helper: "Video and live sets" },
+  { value: "youtubeMusic", label: "YouTube Music", helper: "Search and stream songs" },
   { value: "audius", label: "Audius", helper: "Independent artists" },
   { value: "local", label: "Local", helper: "Files on this device" }
 ];
@@ -72,6 +73,7 @@ const toFriendlyError = (message: string, code?: string): string => {
   if (message.includes("Local file link expired")) return "That local file is no longer available. Add it again from your device.";
   if (message.includes("Audio element could not load")) return "This track could not start. Try another source or track.";
   if (message.includes("Audius")) return "Audius could not load that track right now. Try another result.";
+  if (message.includes("YouTube Music")) return "YouTube Music could not load that song right now. Check provider setup and try again.";
   if (message.includes("Unsupported media format")) return "That file type is not supported yet. Try a common audio or video format.";
   return message || "Something interrupted playback. Please try again.";
 };
@@ -92,7 +94,8 @@ export default function ProductApp() {
   const engineRef = useRef<PlaybackEngine | null>(null);
   const syncControllerRef = useRef<SyncController | null>(null);
   const audiusAdapterRef = useRef<AudiusAdapter | null>(null);
-  const loadedAdaptersRef = useRef<Set<"youtube" | "local" | "audius">>(new Set());
+  const youTubeMusicAdapterRef = useRef<YouTubeMusicAdapter | null>(null);
+  const loadedAdaptersRef = useRef<Set<"youtube" | "youtubeMusic" | "local" | "audius">>(new Set());
   const activeTrackRef = useRef<TrackRef | null>(null);
   const loadedTrackKeyRef = useRef("");
   const applyingRemoteRef = useRef(false);
@@ -107,18 +110,19 @@ export default function ProductApp() {
   const pendingRequestsRef = useRef(usePlaylistStore.getState().pendingRequests);
 
   const {
-    source, youtubeInput, audiusQuery, audiusResults, currentTrack, currentTime, duration,
+    source, youtubeInput, audiusQuery, audiusResults, youtubeMusicResults, currentTrack, currentTime, duration,
     playbackState, isReady, volume, muted, speed, errorMessage, videoError,
-    setSource, setYoutubeInput, setAudiusQuery, setAudiusResults, setCurrentTrack,
+    setSource, setYoutubeInput, setAudiusQuery, setAudiusResults, setYouTubeMusicResults, setCurrentTrack,
     setProgress, setPlaybackState, setReady, setVolume, setMuted, setSpeed,
     setErrorMessage, setVideoError
   } = usePlayerStore(useShallow((state) => ({
     source: state.source, youtubeInput: state.youtubeInput, audiusQuery: state.audiusQuery,
-    audiusResults: state.audiusResults, currentTrack: state.currentTrack, currentTime: state.currentTime,
+    audiusResults: state.audiusResults, youtubeMusicResults: state.youtubeMusicResults, currentTrack: state.currentTrack, currentTime: state.currentTime,
     duration: state.duration, playbackState: state.playbackState, isReady: state.isReady,
     volume: state.volume, muted: state.muted, speed: state.speed, errorMessage: state.errorMessage,
     videoError: state.videoError, setSource: state.setSource, setYoutubeInput: state.setYoutubeInput,
     setAudiusQuery: state.setAudiusQuery, setAudiusResults: state.setAudiusResults,
+    setYouTubeMusicResults: state.setYouTubeMusicResults,
     setCurrentTrack: state.setCurrentTrack, setProgress: state.setProgress,
     setPlaybackState: state.setPlaybackState, setReady: state.setReady, setVolume: state.setVolume,
     setMuted: state.setMuted, setSpeed: state.setSpeed, setErrorMessage: state.setErrorMessage,
@@ -200,7 +204,7 @@ export default function ProductApp() {
     return client.waitForOpen(12000);
   };
 
-  const ensureAdapterLoaded = async (target: "youtube" | "local" | "audius") => {
+  const ensureAdapterLoaded = async (target: "youtube" | "youtubeMusic" | "local" | "audius") => {
     if (!engineRef.current || loadedAdaptersRef.current.has(target)) return;
     const adapters = await import("@musisync/adapters");
     if (target === "local") {
@@ -214,6 +218,15 @@ export default function ProductApp() {
         onError: (message) => setVideoError(message ? toFriendlyVideoError(message) : "")
       }));
       loadedAdaptersRef.current.add("youtube");
+      return;
+    }
+    if (target === "youtubeMusic") {
+      const adapter = new adapters.YouTubeMusicAdapter({
+        apiBaseUrl: env.apiUrl
+      });
+      youTubeMusicAdapterRef.current = adapter;
+      engineRef.current.registerAdapter("youtubeMusic", adapter);
+      loadedAdaptersRef.current.add("youtubeMusic");
       return;
     }
     const audius = new adapters.AudiusAdapter();
@@ -586,6 +599,19 @@ export default function ProductApp() {
       await ensureAdapterLoaded("audius");
       if (!audiusAdapterRef.current) return;
       setAudiusResults(await audiusAdapterRef.current.search(audiusQuery));
+      setYouTubeMusicResults([]);
+      setErrorMessage("");
+    } catch (error) {
+      setErrorMessage(toFriendlyError((error as Error).message));
+    }
+  };
+
+  const searchYouTubeMusic = async () => {
+    try {
+      await ensureAdapterLoaded("youtubeMusic");
+      if (!youTubeMusicAdapterRef.current) return;
+      setYouTubeMusicResults(await youTubeMusicAdapterRef.current.search(audiusQuery));
+      setAudiusResults([]);
       setErrorMessage("");
     } catch (error) {
       setErrorMessage(toFriendlyError((error as Error).message));
@@ -594,6 +620,26 @@ export default function ProductApp() {
 
   const selectAudiusTrack = async (item: AudiusTrack) => {
     const track: PlaylistItem = { source: "audius", id: item.id, title: item.title, artistName: item.artistName, artworkUrl: item.artworkUrl, durationSeconds: item.durationSeconds, key: `audius:${item.id}:${Date.now()}` };
+    appendTrackToQueue(track);
+    try {
+      await loadTrack(track);
+      await engineRef.current?.play();
+      broadcastHostState();
+    } catch (error) {
+      setErrorMessage(toFriendlyError((error as Error).message));
+    }
+  };
+
+  const selectYouTubeMusicTrack = async (item: YouTubeMusicTrack) => {
+    const track: PlaylistItem = {
+      source: "youtubeMusic",
+      id: item.id,
+      title: item.title,
+      artistName: item.artistName,
+      artworkUrl: item.artworkUrl,
+      durationSeconds: item.durationSeconds,
+      key: `youtubeMusic:${item.id}:${Date.now()}`
+    };
     appendTrackToQueue(track);
     try {
       await loadTrack(track);
@@ -756,6 +802,7 @@ export default function ProductApp() {
             youtubeInput={youtubeInput}
             audiusQuery={audiusQuery}
             audiusResults={audiusResults}
+            youtubeMusicResults={youtubeMusicResults}
             queue={activeQueue}
             recentTracks={recentTracks}
             currentIndex={currentIndex}
@@ -768,6 +815,8 @@ export default function ProductApp() {
             onAddYouTube={addYouTubeToQueue}
             onSearchAudius={() => void searchAudius()}
             onSelectAudiusTrack={(track) => void selectAudiusTrack(track)}
+            onSearchYouTubeMusic={() => void searchYouTubeMusic()}
+            onSelectYouTubeMusicTrack={(track) => void selectYouTubeMusicTrack(track)}
             onLocalFileChange={(event) => void onLocalFile(event)}
             onPlayQueueIndex={(index) => void playQueueIndex(index, true)}
             onReorderQueue={reorderQueue}

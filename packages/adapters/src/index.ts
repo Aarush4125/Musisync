@@ -253,6 +253,14 @@ export interface AudiusTrack {
   artworkUrl?: string;
 }
 
+export interface YouTubeMusicTrack {
+  id: string;
+  title: string;
+  artistName: string;
+  durationSeconds?: number;
+  artworkUrl?: string;
+}
+
 export class AudiusAdapter implements PlayerAdapter {
   private readonly audio = new Audio();
   private state: PlaybackState = "paused";
@@ -539,8 +547,184 @@ export class LocalAdapter implements PlayerAdapter {
   }
 }
 
+export interface YouTubeMusicAdapterOptions {
+  apiBaseUrl: string;
+}
+
+export class YouTubeMusicAdapter implements PlayerAdapter {
+  private readonly audio = new Audio();
+  private state: PlaybackState = "paused";
+  private readonly listeners = new Set<(event: AdapterEvent) => void>();
+  private timePoller: number | null = null;
+
+  constructor(private readonly options: YouTubeMusicAdapterOptions) {
+    this.audio.addEventListener("play", () => {
+      this.state = "playing";
+      this.emit({ type: "state", state: "playing", emittedAt: Date.now() });
+    });
+    this.audio.addEventListener("pause", () => {
+      this.state = "paused";
+      this.emit({ type: "state", state: "paused", emittedAt: Date.now() });
+    });
+    this.audio.addEventListener("ended", () => {
+      this.state = "paused";
+      this.emit({ type: "ended", emittedAt: Date.now() });
+    });
+  }
+
+  private emit(event: AdapterEvent): void {
+    for (const listener of this.listeners) {
+      listener(event);
+    }
+  }
+
+  private startTimePolling(): void {
+    this.stopTimePolling();
+    this.timePoller = window.setInterval(() => {
+      this.emit({
+        type: "time",
+        timeSeconds: this.getCurrentTime(),
+        emittedAt: Date.now()
+      });
+    }, 500);
+  }
+
+  private stopTimePolling(): void {
+    if (this.timePoller) {
+      window.clearInterval(this.timePoller);
+      this.timePoller = null;
+    }
+  }
+
+  async search(query: string): Promise<YouTubeMusicTrack[]> {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      return [];
+    }
+
+    const response = await fetch(
+      `${this.options.apiBaseUrl}/api/providers/youtube-music/search?q=${encodeURIComponent(trimmed)}`
+    );
+    if (!response.ok) {
+      const error = (await response.json().catch(() => ({ error: "" }))) as { error?: string };
+      throw new Error(error.error || `YouTube Music search request failed (${response.status})`);
+    }
+
+    const data = (await response.json()) as {
+      songs?: Array<{
+        id: string;
+        title: string;
+        artists?: Array<{ name: string }>;
+        durationSeconds?: number;
+        artworkUrl?: string;
+      }>;
+    };
+
+    return (data.songs ?? []).map((song) => ({
+      id: song.id,
+      title: song.title,
+      artistName: song.artists?.map((artist) => artist.name).join(", ") || "Unknown artist",
+      durationSeconds: song.durationSeconds,
+      artworkUrl: song.artworkUrl
+    }));
+  }
+
+  async load(trackId: string): Promise<void> {
+    const response = await fetch(
+      `${this.options.apiBaseUrl}/api/providers/youtube-music/tracks/${encodeURIComponent(trackId)}/stream`
+    );
+    if (!response.ok) {
+      const error = (await response.json().catch(() => ({ error: "" }))) as { error?: string };
+      throw new Error(error.error || `YouTube Music stream request failed (${response.status})`);
+    }
+
+    const payload = (await response.json()) as { url?: string };
+    if (!payload.url) {
+      throw new Error("YouTube Music stream response was missing a playable URL.");
+    }
+
+    this.audio.src = payload.url;
+    this.state = "paused";
+    this.audio.load();
+    await this.waitForCanPlay();
+    this.startTimePolling();
+  }
+
+  private async waitForCanPlay(): Promise<void> {
+    await new Promise<void>((resolve, reject) => {
+      const onCanPlay = () => {
+        cleanup();
+        resolve();
+      };
+      const onError = () => {
+        cleanup();
+        reject(new Error("Audio element could not load YouTube Music stream."));
+      };
+      const cleanup = () => {
+        this.audio.removeEventListener("canplay", onCanPlay);
+        this.audio.removeEventListener("error", onError);
+      };
+      this.audio.addEventListener("canplay", onCanPlay, { once: true });
+      this.audio.addEventListener("error", onError, { once: true });
+    });
+  }
+
+  play(): void {
+    void this.audio.play();
+  }
+
+  pause(): void {
+    this.audio.pause();
+  }
+
+  seek(seconds: number): void {
+    this.audio.currentTime = seconds;
+    this.emit({ type: "seeked", timeSeconds: this.audio.currentTime || 0, emittedAt: Date.now() });
+  }
+
+  setPlaybackRate(rate: number): void {
+    this.audio.playbackRate = rate;
+  }
+
+  setVolume(volume: number): void {
+    this.audio.volume = Math.max(0, Math.min(1, volume));
+  }
+
+  setMuted(muted: boolean): void {
+    this.audio.muted = muted;
+  }
+
+  getVolume(): number {
+    return this.audio.volume;
+  }
+
+  getMuted(): boolean {
+    return this.audio.muted;
+  }
+
+  getCurrentTime(): number {
+    return this.audio.currentTime || 0;
+  }
+
+  getDuration(): number {
+    return Number.isFinite(this.audio.duration) ? this.audio.duration : 0;
+  }
+
+  getState(): PlaybackState {
+    return this.state;
+  }
+
+  onEvent(listener: (event: AdapterEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+}
+
 export interface AdapterRegistryOptions {
   youtube?: YouTubeAdapterOptions;
+  youtubeMusic?: YouTubeMusicAdapterOptions;
 }
 
 export function createAdapterRegistry(
@@ -553,6 +737,10 @@ export function createAdapterRegistry(
 
   if (options.youtube) {
     registry.youtube = new YouTubeAdapter(options.youtube);
+  }
+
+  if (options.youtubeMusic) {
+    registry.youtubeMusic = new YouTubeMusicAdapter(options.youtubeMusic);
   }
 
   return registry;
